@@ -74,6 +74,9 @@ module LavinMQ
 
         user = @authenticator.authenticate(context)
         raise Protocol::Error::NotAuthorized.new("authentication failure for user \"#{username}\"") unless user
+        # MQTT topic permissions come from permission groups, and the default
+        # group allows every topic, so grant permissions would not limit them
+        raise Protocol::Error::NotAuthorized.new("grant credentials can't be used over MQTT") if user.is_a?(Auth::GrantedUser)
         raise Protocol::Error::NotAuthorized.new("user \"#{username}\" lacks permission for vhost \"#{vhost}\"") unless user.find_permission(vhost)
         v = @vhosts[vhost]?
         raise Protocol::Error::NotAuthorized.new("no broker for vhost \"#{vhost}\"") if v.nil? || v.closed?

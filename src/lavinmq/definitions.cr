@@ -282,12 +282,15 @@ module LavinMQ
     end
 
     private def validate_parameter_value(component, value)
-      if component == VHost::FEDERATION_UPSTREAM_SET
+      case component
+      when VHost::FEDERATION_UPSTREAM_SET
         value.as_a.each do |entry|
           unless entry.as_h?.try(&.["upstream"]?).try(&.as_s?)
             raise ArgumentError.new("Each entry in a federation-upstream-set must have a string 'upstream'")
           end
         end
+      when VHost::GRANT
+        Auth::Grants::Grant.validate!(value)
       else
         value.as_h
       end

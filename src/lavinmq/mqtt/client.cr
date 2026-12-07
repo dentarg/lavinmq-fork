@@ -96,9 +96,9 @@ module LavinMQ
       def run : Nil
         @log.info { "Connection established for user=#{@user.name}" }
         case user = @user
-        when Auth::OAuthUser
-          user.on_expiration do
-            close("token expired")
+        when Auth::ExpiringUser
+          user.on_expiration do |reason|
+            close(reason)
           end
         end
         read_loop
@@ -143,7 +143,7 @@ module LavinMQ
         publish_will
       ensure
         case user = @user
-        when Auth::OAuthUser
+        when Auth::ExpiringUser
           user.cleanup
         end
         @puback_mailbox.try &.close

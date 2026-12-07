@@ -558,6 +558,7 @@ module LavinMQ
     SHOVEL                  = "shovel"
     FEDERATION_UPSTREAM     = "federation-upstream"
     FEDERATION_UPSTREAM_SET = "federation-upstream-set"
+    GRANT                   = "grant"
 
     def add_parameter(p : Parameter, save = true, apply = true)
       @log.debug { "Add parameter #{p.name}" }
@@ -583,6 +584,8 @@ module LavinMQ
         upstreams.delete_upstream(parameter_name)
       when FEDERATION_UPSTREAM_SET
         upstreams.delete_upstream_set(parameter_name)
+      when GRANT
+        @users.grants.delete(@name, parameter_name)
       else
         @log.warn { "No action when deleting parameter #{component_name}" }
       end
@@ -598,6 +601,7 @@ module LavinMQ
 
     def close(reason = "Broker shutdown")
       return if @closed.swap(true)
+      @users.grants.delete_all(@name)
       stop_shovels
       stop_upstream_links
 
@@ -675,6 +679,8 @@ module LavinMQ
           upstreams.create_upstream(p.parameter_name, p.value)
         when FEDERATION_UPSTREAM_SET
           upstreams.create_upstream_set(p.parameter_name, p.value)
+        when GRANT
+          @users.grants.define(@name, p.parameter_name, p.value)
         else
           @log.warn { "No action when applying parameter #{p.component_name}" }
         end

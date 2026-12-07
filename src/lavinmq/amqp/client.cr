@@ -88,9 +88,9 @@ module LavinMQ
       def run : Nil
         @log.info { "Connection established for user=#{@user.name}" }
         case user = @user
-        when Auth::OAuthUser
-          user.on_expiration do
-            send_connection_close(nil, ConnectionReplyCode::CONNECTION_FORCED, "token expired")
+        when Auth::ExpiringUser
+          user.on_expiration do |reason|
+            send_connection_close(nil, ConnectionReplyCode::CONNECTION_FORCED, reason)
           end
         end
         read_loop
@@ -568,7 +568,7 @@ module LavinMQ
         @exclusive_queues.dup.each(&.close)
         @exclusive_queues.clear
         case user = @user
-        when Auth::OAuthUser
+        when Auth::ExpiringUser
           user.cleanup
         end
       end
@@ -1058,11 +1058,21 @@ module LavinMQ
       @acl_write_cache = Auth::PermissionCache.new
 
       private def start_publish(frame)
-        if @user.can_write?(@vhost.name, frame.exchange, @acl_write_cache)
-          with_channel frame, &.start_publish(frame)
-        else
+        if !@user.can_write?(@vhost.name, frame.exchange, @acl_write_cache)
           send_access_refused(frame, "User '#{@user.name}' not allowed to publish to exchange '#{frame.exchange}'")
+        elsif !default_exchange_route_allowed?(frame)
+          send_access_refused(frame, "User '#{@user.name}' not allowed to publish to queue '#{frame.routing_key}'")
+        else
+          with_channel frame, &.start_publish(frame)
         end
+      end
+
+      # The default exchange routes to every queue. Credentials issued by a
+      # grant may publish through it only to queues they have write
+      # permission for, so that a grant can limit them to one queue.
+      private def default_exchange_route_allowed?(frame) : Bool
+        return true unless frame.exchange.empty? && (user = @user).is_a?(Auth::GrantedUser)
+        user.can_write?(@vhost.name, frame.routing_key)
       end
 
       private def consume(frame)

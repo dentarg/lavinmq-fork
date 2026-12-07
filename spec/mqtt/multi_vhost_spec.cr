@@ -27,6 +27,19 @@ module MqttSpecs
       end
 
       describe "authentication" do
+        it "should deny mqtt access with credentials issued by a grant" do
+          with_server do |server|
+            value = %({"user": "bootstrap", "resource": ".*", "configure": ".*", "write": ".*", "read": ".*", "ttl": 60})
+            server.users.grants.define("/", "app", JSON.parse(value))
+            credential, password = server.users.grants.issue("/", "app", "bootstrap", "queue")
+            with_client_io(server) do |io|
+              resp = connect io, username: credential.username, password: password.to_slice
+              resp = resp.should be_a(MQTT::Protocol::Connack)
+              resp.return_code.should eq MQTT::Protocol::Connack::ReturnCode::NotAuthorized
+            end
+          end
+        end
+
         it "should deny mqtt access to default vhost for user lacking vhost permissions" do
           with_server do |server|
             server.vhosts.create("new")

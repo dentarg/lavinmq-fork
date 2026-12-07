@@ -41,6 +41,7 @@ module LavinMQ
           OAuthController.new(@server.authenticator),
           AuthHandler.new(@server.authenticator, @server.users.direct_user, @internal_unix_socket_path),
           ApiErrorHandler.new,
+          GrantsController.new(@server),
           RequireUserHandler.new,
           PrometheusController.new(@server, require_authentication: true),
           ApiDefaultsHandler.new,

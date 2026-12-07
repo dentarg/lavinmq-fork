@@ -35,11 +35,12 @@
     required: true
     schema:
       type: string
-      description: Type of component. Must be one of 'shovel', 'federation-upstream', or 'federation-upstream-set'.
+      description: Type of component. Must be one of 'shovel', 'federation-upstream', 'federation-upstream-set' or 'grant'.
       enum:
         - shovel
         - federation-upstream
         - federation-upstream-set
+        - grant
       example: shovel
   get:
     tags:
@@ -51,6 +52,7 @@
       - `shovel`: Parameters that configure message shoveling between queues/exchanges
       - `federation-upstream`: Parameters that configure upstream connections for federation 
       - `federation-upstream-set`: Parameters that define sets of upstream connections for high availability
+      - `grant`: Parameters that let a user request short-lived credentials for one resource. Only administrators can create and delete them.
     summary: List parameters by component type
     operationId: GetParametersComponent
     responses:
@@ -79,11 +81,12 @@
     required: true
     schema:
       type: string
-      description: Type of component. Must be one of 'shovel', 'federation-upstream', or 'federation-upstream-set'.
+      description: Type of component. Must be one of 'shovel', 'federation-upstream', 'federation-upstream-set' or 'grant'.
       enum:
         - shovel
         - federation-upstream
         - federation-upstream-set
+        - grant
       example: shovel
   - in: path
     name: vhost
@@ -127,11 +130,12 @@
     required: true
     schema:
       type: string
-      description: Type of component. Must be one of 'shovel', 'federation-upstream', or 'federation-upstream-set'.
+      description: Type of component. Must be one of 'shovel', 'federation-upstream', 'federation-upstream-set' or 'grant'.
       enum:
         - shovel
         - federation-upstream
         - federation-upstream-set
+        - grant
       example: shovel
   - in: path
     name: vhost

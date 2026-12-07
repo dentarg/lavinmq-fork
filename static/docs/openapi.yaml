@@ -149,6 +149,10 @@ components:
       "$ref": "./schemas/auth.yaml#/PutHashPasswordRequestBody"
     auth-PasswordHash:
       "$ref": "./schemas/auth.yaml#/PasswordHash"
+    auth-PostGrantRequestBody:
+      "$ref": "./schemas/auth.yaml#/PostGrantRequestBody"
+    auth-GrantCredentials:
+      "$ref": "./schemas/auth.yaml#/GrantCredentials"
     vhost-limits:
       "$ref": "./schemas/vhost-limits.yaml#/vhost-limits"
     mqtt-permission-group-summaries:
@@ -330,6 +334,8 @@ paths:
     "$ref": "./paths/vhosts.yaml#/~1vhosts~1{name}~1permissions"
   "/auth/hash_password":
     "$ref": "./paths/auth.yaml#/~1auth~1hash_password"
+  "/grants/{vhost}/{name}":
+    "$ref": "./paths/auth.yaml#/~1grants~1{vhost}~1{name}"
   "/vhost-limits":
     "$ref": "./paths/vhost-limits.yaml#/~1vhost-limits"
   "/vhost-limits/{vhost}":

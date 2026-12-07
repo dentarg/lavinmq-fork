@@ -31,3 +31,57 @@
           application/json:
             schema:
               "$ref": "../openapi.yaml#/components/schemas/ErrorResponse"
+"/grants/{vhost}/{name}":
+  parameters:
+  - in: path
+    name: vhost
+    required: true
+    schema:
+      type: string
+      description: Name of virtual host.
+      example: "/"
+  - in: path
+    name: name
+    required: true
+    schema:
+      type: string
+      description: Name of the grant parameter.
+      example: app-send
+  post:
+    tags:
+    - auth
+    description: |
+      Issue credentials from a grant. Log in as the grant's `user`, who needs
+      no tags or permissions. The credentials can log in over AMQP, not over
+      MQTT or to the HTTP API, and are kept in memory only: a restart or a
+      failover drops them. Changing or deleting the grant revokes them.
+
+      Cross-origin requests from any page are allowed. Cookies are not
+      accepted as login.
+    summary: Issue credentials
+    operationId: PostGrant
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            "$ref": "../openapi.yaml#/components/schemas/auth-PostGrantRequestBody"
+    responses:
+      '201':
+        description: Created
+        content:
+          application/json:
+            schema:
+              "$ref": "../openapi.yaml#/components/schemas/auth-GrantCredentials"
+      '400':
+        description: The resource is missing or doesn't match the grant's pattern.
+      '401':
+        description: Login failed.
+      '403':
+        description: The user may not use the grant.
+      '404':
+        description: The grant doesn't exist.
+      '409':
+        description: The grant has issued `max-per-resource` live credentials for the resource.
+      '429':
+        description: The grant has issued `max-active` live credentials.

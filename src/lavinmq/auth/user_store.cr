@@ -1,6 +1,7 @@
 require "../filesystem"
 require "json"
 require "./user"
+require "./grants"
 
 module LavinMQ
   module Auth
@@ -14,6 +15,7 @@ module LavinMQ
       end
 
       @save_lock = Mutex.new
+      getter grants = Grants.new
 
       def initialize(@data_dir : String, @replicator : Clustering::Replicator?)
         @users = Hash(String, User).new

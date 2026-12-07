@@ -1,8 +1,11 @@
 require "./base_user"
+require "./expiring_user"
 
 module LavinMQ
   module Auth
     class OAuthUser < BaseUser
+      include ExpiringUser
+
       getter name : String
       getter tags : Array(Tag)
       getter permissions : Hash(String, Permissions)
@@ -18,14 +21,14 @@ module LavinMQ
         v.negative? ? 0.seconds : v
       end
 
-      def on_expiration(&block)
+      def on_expiration(&block : String ->)
         spawn(name: "OAuthUser#on_expiration") do
           loop do
             select
             when @token_updated.receive
               next
             when timeout(token_lifetime)
-              block.call
+              block.call("token expired")
               break
             end
           end

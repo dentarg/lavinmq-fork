@@ -6,6 +6,29 @@ PutHashPasswordRequestBody:
       password:
         type: string
         description: The password to be hashed.
+PostGrantRequestBody:
+  type: object
+  properties:
+    resource:
+      type: string
+      description: The resource the credentials are for. Must match the grant's resource pattern.
+      example: app.4f9c2b7d0e1a3c5b6d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4
+  required:
+  - resource
+GrantCredentials:
+  type: object
+  properties:
+    username:
+      type: string
+      example: app-send.5d1c0f9a2b3e4d6f
+    password:
+      type: string
+    vhost:
+      type: string
+      example: "/"
+    expires_at:
+      type: string
+      format: date-time
 PasswordHash:
   type: object
   properties:

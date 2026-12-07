@@ -22,6 +22,8 @@ Available backends:
 | `local` | Username/password stored in the definitions file |
 | `oauth` | JWT/OAuth2 token validation |
 
+Credentials issued by [grants](#grants) are accepted whatever the backends, after them.
+
 ## Local Authentication
 
 The default authentication method. Users and their password hashes are stored in the server's definitions file.
@@ -183,3 +185,53 @@ Grants the user the `management` tag, full read access on the `/` vhost, write a
 ### Token Refresh
 
 When the token expires, LavinMQ closes the connection unless the client sends `connection.update-secret` with a fresh token first. The username in the new token must match the original; tags and permissions are taken from the new token.
+
+## Grants
+
+A grant lets a user request short-lived credentials whose permissions are limited to one resource, such as a queue the requester names. The requester needs no tags or permissions, so its own credentials can be public: a static web page can ship them and request credentials for each visitor, with no backend of its own.
+
+A grant is a vhost parameter of the `grant` component. Only administrators can create, change or delete one.
+
+```json
+{
+  "component": "grant",
+  "vhost": "/",
+  "name": "app-send",
+  "value": {
+    "user": "bootstrap",
+    "resource": "app\\.[0-9a-f]{64}",
+    "configure": "^{resource}$",
+    "write": "^$|^{resource}$",
+    "read": "^$",
+    "ttl": 3600,
+    "max-per-resource": 1
+  }
+}
+```
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `user` | required | The user who may request credentials |
+| `resource` | required | Pattern that a requested resource must match in full |
+| `configure`, `write`, `read` | `^$` (none) | Permissions of the credentials. `{resource}` stands for the requested resource, regex-escaped |
+| `ttl` | required | Seconds until the credentials expire |
+| `max-per-resource` | unlimited | Most live credentials for the same resource |
+| `max-active` | 1000 | Most live credentials issued by the grant |
+
+Request credentials as the grant's user:
+
+```sh
+curl -u bootstrap:secret -H 'Content-Type: application/json' \
+  -d '{"resource": "app.4f9c…"}' http://localhost:15672/api/grants/%2F/app-send
+```
+
+```json
+{"username": "app-send.5d1c0f9a2b3e4d6f", "password": "…", "vhost": "/", "expires_at": "2026-12-07T13:00:00Z"}
+```
+
+The endpoint answers cross-origin requests from any page and doesn't accept cookies as login. It responds 409 when `max-per-resource` live credentials exist for the resource, and 429 when the grant has `max-active`.
+
+The credentials log in over AMQP, including AMQP over WebSocket. They can't log in over MQTT, whose topic permissions come from permission groups rather than from the grant, nor to the HTTP API. When they expire, connections that use them are closed. Changing or deleting the grant revokes them, and closes those connections too. They are kept in memory only, so a restart or a cluster failover drops them; clients then request new ones.
+
+With two grants, one that may publish and one that may consume, and `max-per-resource` 1 on each, a queue is used by exactly one sender and one receiver until their credentials expire: the first two requests for it get credentials, later requests get 409.
+

@@ -1,6 +1,7 @@
 require "./authenticator"
 require "./authenticators/local"
 require "./authenticators/oauth"
+require "./authenticators/grant"
 require "./jwt/public_keys"
 require "./jwt/jwks_fetcher"
 require "./jwt/token_verifier"
@@ -10,8 +11,11 @@ module LavinMQ
     class Chain < Authenticator
       Log = LavinMQ::Log.for "auth.chain"
       property backends : Array(Authenticator)
+      @grants : GrantAuthenticator?
 
       def initialize(@backends : Array(Authenticator), @users : UserStore? = nil)
+        # Not a configurable backend: credentials exist only where grants issued them
+        @grants = users.try { |u| GrantAuthenticator.new(u.grants) }
       end
 
       def self.create(config : Config, users : UserStore) : Chain
@@ -87,7 +91,7 @@ module LavinMQ
       def authenticate(context : Context) : BaseUser?
         @backends.find_value do |backend|
           backend.authenticate(context)
-        end
+        end || @grants.try &.authenticate(context)
       end
     end
   end

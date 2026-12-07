@@ -82,10 +82,18 @@ module LavinMQ
             unless value
               bad_request(context, "Field 'value' is required")
             end
-            if component == "shovel"
+            case component
+            when "shovel"
               begin
                 Shovel::Store.validate_config!(value, context.user)
               rescue ex : Shovel::ConfigError
+                bad_request(context, ex.message)
+              end
+            when VHost::GRANT
+              refuse_unless_administrator(context, user(context))
+              begin
+                Auth::Grants::Grant.validate!(value)
+              rescue ex : ArgumentError
                 bad_request(context, ex.message)
               end
             end
@@ -101,6 +109,7 @@ module LavinMQ
             refuse_unless_policymaker(context, user(context), vhost)
             component = params["component"]
             name = params["name"]
+            refuse_unless_administrator(context, user(context)) if component == VHost::GRANT
             param(context, vhost.parameters, {component, name})
             vhost.delete_parameter(component, name)
             context.response.status_code = 204

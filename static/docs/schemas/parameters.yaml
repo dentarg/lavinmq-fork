@@ -19,6 +19,7 @@ parameter:
         - $ref: "#/shovel-value"
         - $ref: "#/federation-upstream-value" 
         - $ref: "#/federation-upstream-set-value"
+        - $ref: "#/grant-value"
       description: Configuration value for the parameter. Structure depends on the component type.
     component:
       type: string
@@ -27,6 +28,7 @@ parameter:
       - shovel
       - federation-upstream
       - federation-upstream-set
+      - grant
       example: shovel
     vhost:
       type: string
@@ -46,6 +48,7 @@ global-parameter:
       - shovel
       - federation-upstream
       - federation-upstream-set
+      - grant
     vhost:
       nullable: true
       type: string
@@ -199,6 +202,54 @@ federation-upstream-set-value:
   example:
     upstreams: ["upstream-1", "upstream-2", "upstream-3"]
 
+grant-value:
+  type: object
+  description: |
+    Configuration for a grant parameter. A grant lets `user` request credentials
+    that expire after `ttl` seconds and whose permissions are limited to one
+    resource, see `POST /grants/{vhost}/{name}`. In the permission patterns,
+    `{resource}` stands for the requested resource, regex-escaped.
+  properties:
+    user:
+      type: string
+      description: The user who may request credentials.
+      example: bootstrap
+    resource:
+      type: string
+      description: Pattern that a requested resource must match in full.
+      example: "app\\.[0-9a-f]{64}"
+    configure:
+      type: string
+      description: Configure permission of the credentials. Defaults to none.
+      example: "^{resource}$"
+    write:
+      type: string
+      description: Write permission of the credentials. Defaults to none.
+      example: "^$|^{resource}$"
+    read:
+      type: string
+      description: Read permission of the credentials. Defaults to none.
+      example: "^$"
+    ttl:
+      type: integer
+      minimum: 1
+      description: Seconds until the credentials expire. Connections that use them are then closed.
+      example: 3600
+    max-per-resource:
+      type: integer
+      minimum: 1
+      description: Most live credentials for the same resource. Unlimited by default.
+      example: 1
+    max-active:
+      type: integer
+      minimum: 1
+      description: Most live credentials issued by the grant.
+      default: 1000
+  required:
+    - user
+    - resource
+    - ttl
+
 PutParameterRequestBody:
   type: object
   properties:
@@ -207,6 +258,7 @@ PutParameterRequestBody:
         - $ref: "#/shovel-value"
         - $ref: "#/federation-upstream-value"
         - $ref: "#/federation-upstream-set-value"
+        - $ref: "#/grant-value"
       description: Configuration value for the parameter. Structure depends on the component type.
   required:
   - value

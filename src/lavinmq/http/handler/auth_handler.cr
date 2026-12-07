@@ -34,11 +34,13 @@ module LavinMQ
       end
 
       private def basic_auth(context)
-        if auth = context.request.headers["Authorization"]?
-          if auth.starts_with? "Basic "
-            base64 = auth[6..]
-            decode(base64)
-          end
+        AuthHandler.basic_credentials(context.request)
+      end
+
+      # The username and password in the request's Basic Authorization header
+      def self.basic_credentials(request : ::HTTP::Request) : Tuple(String, String)?
+        if auth = request.headers["Authorization"]?
+          decode(auth[6..]) if auth.starts_with?("Basic ")
         end
       end
 
@@ -49,12 +51,12 @@ module LavinMQ
           return if m.value.starts_with?("|oauth:")
           if idx = m.value.rindex(':')
             auth = URI.decode(m.value[idx + 1..])
-            decode(auth)
+            AuthHandler.decode(auth)
           end
         end
       end
 
-      private def decode(base64) : Tuple(String, String)?
+      protected def self.decode(base64) : Tuple(String, String)?
         string = Base64.decode_string(base64)
         if idx = string.index(':')
           username = string[0...idx]
