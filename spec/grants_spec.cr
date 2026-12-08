@@ -14,8 +14,9 @@ private def define_grant(s : LavinMQ::Server, name = "send", **fields)
   s.vhosts["/"].add_parameter(LavinMQ::Parameter.new("grant", name, JSON.parse(value.to_json)))
 end
 
-private def request_credentials(http, resource = QUEUE, grant = "send", login = "bootstrap:pw")
+private def request_credentials(http, resource = QUEUE, grant = "send", login = "bootstrap:pw", forwarded_for = nil)
   headers = HTTP::Headers{"Authorization" => "Basic #{Base64.strict_encode(login)}"}
+  headers["X-Forwarded-For"] = forwarded_for if forwarded_for
   http.post("/api/grants/%2F/#{grant}", headers: headers, body: {resource: resource}.to_json)
 end
 
@@ -89,6 +90,22 @@ describe LavinMQ::Auth::Grants do
       request_credentials(http).status_code.should eq 409
       request_credentials(http, resource: OTHER_QUEUE).status_code.should eq 201
       request_credentials(http, resource: "app.#{"c" * 64}").status_code.should eq 429
+    end
+  end
+
+  it "limits requests per client IP address" do
+    LavinMQ::Config.instance.http_trusted_proxies = LavinMQ::IPMatcher.parse_list("127.0.0.1")
+    with_http_server do |http, s|
+      s.users.create("bootstrap", "pw")
+      define_grant(s, ip_requests_per_minute: 2)
+      request_credentials(http, forwarded_for: "192.0.2.1").status_code.should eq 201
+      # Refused requests count too
+      request_credentials(http, resource: "app.queue", forwarded_for: "192.0.2.1").status_code.should eq 400
+      response = request_credentials(http, forwarded_for: "192.0.2.1")
+      response.status_code.should eq 429
+      response.headers["Retry-After"].to_i.should be_close(60, 1)
+      response.headers["Access-Control-Expose-Headers"].should eq "Retry-After"
+      request_credentials(http, forwarded_for: "192.0.2.2").status_code.should eq 201
     end
   end
 
@@ -193,6 +210,7 @@ describe LavinMQ::Auth::Grants do
           {user: "bootstrap", resource: "(", ttl: 60},
           {user: "bootstrap", resource: ".*", configure: "{resource}(", ttl: 60},
           {user: "bootstrap", resource: ".*", ttl: 60, max_per_resource: 1},
+          {user: "bootstrap", resource: ".*", ttl: 60, "ip-requests-per-minute": 0},
         ].each do |value|
           response = http.put("/api/parameters/grant/%2F/send", body: {value: value}.to_json)
           response.status_code.should eq 400

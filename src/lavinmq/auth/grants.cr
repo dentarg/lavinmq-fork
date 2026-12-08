@@ -2,6 +2,7 @@ require "json"
 require "openssl"
 require "crypto/subtle"
 require "../bool_channel"
+require "../request_limiter"
 require "./base_user"
 
 module LavinMQ
@@ -25,10 +26,20 @@ module LavinMQ
       # The grant has issued as many live credentials as it may
       class ActiveLimitReached < Error; end
 
+      # The client has made as many requests to the grant as it may for now
+      class RateLimited < Error
+        getter retry_after : Time::Span
+
+        def initialize(message : String, @retry_after : Time::Span)
+          super(message)
+        end
+      end
+
       class Grant
         PLACEHOLDER        = "{resource}"
         DEFAULT_MAX_ACTIVE = 1000
-        FIELDS             = {"user", "resource", "configure", "write", "read", "ttl", "max-per-resource", "max-active"}
+        FIELDS             = {"user", "resource", "configure", "write", "read", "ttl", "max-per-resource", "max-active",
+                              "ip-requests-per-minute"}
 
         getter vhost : String
         getter name : String
@@ -38,6 +49,8 @@ module LavinMQ
         getter ttl : Time::Span
         getter max_per_resource : Int32?
         getter max_active : Int32
+        # Counts requests by client, when the grant limits them
+        getter request_limiter : RequestLimiter?
         @configure : String
         @write : String
         @read : String
@@ -60,6 +73,7 @@ module LavinMQ
           @ttl = (positive_int(fields, "ttl") || raise ArgumentError.new("A grant must have a 'ttl'")).seconds
           @max_per_resource = positive_int(fields, "max-per-resource")
           @max_active = positive_int(fields, "max-active") || DEFAULT_MAX_ACTIVE
+          @request_limiter = positive_int(fields, "ip-requests-per-minute").try { |limit| RequestLimiter.new(limit, 1.minute) }
         end
 
         # The permissions of credentials issued for the resource
@@ -173,11 +187,15 @@ module LavinMQ
         end
       end
 
-      # Issues credentials for the resource, returning them with their password
-      def issue(vhost : String, name : String, requester : String, resource : String) : {Credential, String}
+      # Issues credentials for the resource, returning them with their password.
+      # *client* is what the grant's request limit counts by, e.g. an IP address.
+      def issue(vhost : String, name : String, requester : String, resource : String, client : String) : {Credential, String}
         @lock.synchronize do
           grant = @grants[{vhost, name}]? || raise NotFound.new("Grant '#{name}' does not exist in vhost '#{vhost}'")
           raise Forbidden.new("User '#{requester}' may not use grant '#{name}'") unless requester == grant.user
+          if retry_after = grant.request_limiter.try(&.throttle(client))
+            raise RateLimited.new("Too many requests to grant '#{name}', retry later", retry_after)
+          end
           unless resource.matches_full?(grant.resource)
             raise InvalidResource.new("Resource does not match the grant's pattern")
           end

@@ -204,7 +204,8 @@ A grant is a vhost parameter of the `grant` component. Only administrators can c
     "write": "^$|^{resource}$",
     "read": "^$",
     "ttl": 3600,
-    "max-per-resource": 1
+    "max-per-resource": 1,
+    "ip-requests-per-minute": 10
   }
 }
 ```
@@ -217,6 +218,7 @@ A grant is a vhost parameter of the `grant` component. Only administrators can c
 | `ttl` | required | Seconds until the credentials expire |
 | `max-per-resource` | unlimited | Most live credentials for the same resource |
 | `max-active` | 1000 | Most live credentials issued by the grant |
+| `ip-requests-per-minute` | unlimited | Most requests from one client IP address per minute, or from one IPv6 /64 network |
 
 Request credentials as the grant's user:
 
@@ -229,7 +231,7 @@ curl -u bootstrap:secret -H 'Content-Type: application/json' \
 {"username": "app-send.5d1c0f9a2b3e4d6f", "password": "…", "vhost": "/", "expires_at": "2026-12-07T13:00:00Z"}
 ```
 
-The endpoint answers cross-origin requests from any page and doesn't accept cookies as login. It responds 409 when `max-per-resource` live credentials exist for the resource, and 429 when the grant has `max-active`.
+The endpoint answers cross-origin requests from any page and doesn't accept cookies as login. It responds 409 when `max-per-resource` live credentials exist for the resource, and 429 when the grant has `max-active`, or with a `Retry-After` header when the client has made `ip-requests-per-minute` requests. Behind a reverse proxy, list it in `[mgmt] trusted_proxies`, so that clients are told apart by the address it sends in `X-Forwarded-For` rather than all counted as the proxy.
 
 The credentials log in over AMQP, including AMQP over WebSocket. They can't log in over MQTT, whose topic permissions come from permission groups rather than from the grant, nor to the HTTP API. When they expire, connections that use them are closed. Changing or deleting the grant revokes them, and closes those connections too. They are kept in memory only, so a restart or a cluster failover drops them; clients then request new ones.
 

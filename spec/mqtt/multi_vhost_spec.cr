@@ -31,7 +31,7 @@ module MqttSpecs
           with_server do |server|
             value = %({"user": "bootstrap", "resource": ".*", "configure": ".*", "write": ".*", "read": ".*", "ttl": 60})
             server.users.grants.define("/", "app", JSON.parse(value))
-            credential, password = server.users.grants.issue("/", "app", "bootstrap", "queue")
+            credential, password = server.users.grants.issue("/", "app", "bootstrap", "queue", "127.0.0.1")
             with_client_io(server) do |io|
               resp = connect io, username: credential.username, password: password.to_slice
               resp = resp.should be_a(MQTT::Protocol::Connack)

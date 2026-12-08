@@ -84,4 +84,12 @@
       '409':
         description: The grant has issued `max-per-resource` live credentials for the resource.
       '429':
-        description: The grant has issued `max-active` live credentials.
+        description: |
+          The grant has issued `max-active` live credentials, or the client has
+          made `ip-requests-per-minute` requests; then `Retry-After` says when
+          it may request again.
+        headers:
+          Retry-After:
+            description: Seconds until the client may request again.
+            schema:
+              type: integer

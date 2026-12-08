@@ -245,6 +245,15 @@ grant-value:
       minimum: 1
       description: Most live credentials issued by the grant.
       default: 1000
+    ip-requests-per-minute:
+      type: integer
+      minimum: 1
+      description: |
+        Most requests from one client IP address per minute, or from one IPv6
+        /64 network. Unlimited by default. Behind a reverse proxy, the client's
+        address is taken from X-Forwarded-For if the proxy is one of the
+        `[mgmt] trusted_proxies`.
+      example: 10
   required:
     - user
     - resource

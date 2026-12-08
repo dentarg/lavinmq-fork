@@ -36,7 +36,8 @@ module LavinMQ
         requester = requester(context)
         resource = parse_body(context)["resource"]?.try(&.as_s?)
         bad_request(context, "Field 'resource' must be a string") unless resource
-        credential, password = @server.users.grants.issue(vhost, name, requester.name, resource)
+        client = RequestLimiter.client_key(context.request.remote_address)
+        credential, password = @server.users.grants.issue(vhost, name, requester.name, resource, client)
         Log.info { "user=#{requester.name} grant=#{name} vhost=#{vhost} issued username=#{credential.username}" }
         context.response.status_code = 201
         {
@@ -55,6 +56,10 @@ module LavinMQ
       rescue ex : Auth::Grants::ResourceLimitReached
         halt(context, 409, {error: "conflict", reason: ex.message.to_s})
       rescue ex : Auth::Grants::ActiveLimitReached
+        halt(context, 429, {error: "too_many_requests", reason: ex.message.to_s})
+      rescue ex : Auth::Grants::RateLimited
+        context.response.headers["Retry-After"] = ex.retry_after.total_seconds.ceil.to_i.to_s
+        context.response.headers["Access-Control-Expose-Headers"] = "Retry-After"
         halt(context, 429, {error: "too_many_requests", reason: ex.message.to_s})
       end
 
