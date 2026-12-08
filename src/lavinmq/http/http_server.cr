@@ -33,6 +33,7 @@ module LavinMQ
 
       def initialize(@server : LavinMQ::Server, @amqp_server : LavinMQ::AMQP::Server, @mqtt_server : LavinMQ::MQTT::Server)
         handlers = [
+          ForwardedHandler.new,
           (::HTTP::LogHandler.new(log: Log) if Log.level == ::Log::Severity::Debug),
           StrictTransportSecurity.new,
           WebsocketProxy.new(@amqp_server, @mqtt_server),

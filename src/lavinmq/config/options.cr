@@ -272,6 +272,9 @@ module LavinMQ
       @[IniOpt(section: "mgmt")]
       property http_systemd_socket_name = "lavinmq-http.socket"
 
+      @[IniOpt(ini_name: trusted_proxies, section: "mgmt", transform: ->IPMatcher.parse_list(String))]
+      property http_trusted_proxies = Array(IPMatcher).new
+
       @[IniOpt(section: "amqp")]
       property amqp_systemd_socket_name = "lavinmq-amqp.socket"
 

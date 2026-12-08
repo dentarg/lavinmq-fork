@@ -113,6 +113,7 @@ Not every setting takes effect on reload. The log level, TLS certificates, `auth
 | `tls_port` | `--https-port` | `LAVINMQ_HTTPS_PORT` | Int | `15671` | HTTPS port |
 | `unix_path` | `--http-unix-path` | — | String | (empty) | HTTP Unix socket path |
 | `http_systemd_socket_name` | — | — | String | `lavinmq-http.socket` | SystemD socket name |
+| `trusted_proxies` | — | — | String | (empty) | Comma-separated IPs/CIDR blocks of reverse proxies whose `X-Forwarded-For` header gives the client's address |
 
 ## [clustering] Section
 

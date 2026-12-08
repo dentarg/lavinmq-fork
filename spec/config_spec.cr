@@ -212,6 +212,7 @@ describe LavinMQ::Config do
           tls_port = 15674
           unix_path = /tmp/mgmt.sock
           http_systemd_socket_name = custom-http.socket
+          trusted_proxies = 10.0.0.0/8, ::1
 
           [experimental]
           yield_each_received_bytes = 262144
@@ -302,6 +303,7 @@ describe LavinMQ::Config do
     config.https_port.should eq 15674
     config.http_unix_path.should eq "/tmp/mgmt.sock"
     config.http_systemd_socket_name.should eq "custom-http.socket"
+    config.http_trusted_proxies.map(&.matches?("10.1.2.3")).should eq [true, false]
 
     # Experimental section
     config.yield_each_received_bytes.should eq 262144
